@@ -740,6 +740,46 @@ static inline uint64_t CRYPTO_bswap8(uint64_t x) {
 }
 #endif
 
+/*
+ * Macros for big endian systems.
+ *
+ * CRYPTO_bswap4/8   do unconditional byte swap, regardless of endian
+ * CRYPTO_BSWAP4/8   do byte swap on little endian
+ * BSWAP_32/64       do byte swap on big endian
+ * BSWAP_32/64_BITOP are for compile time constant initializer.
+ *                   It's slow so not used in running code.
+ */
+#if __BYTE_ORDER == __LITTLE_ENDIAN
+#define CRYPTO_BSWAP4(x) (CRYPTO_bswap4(x))
+#define CRYPTO_BSWAP8(x) (CRYPTO_bswap8(x))
+#define BSWAP_32(x) (x)
+#define BSWAP_64(x) (x)
+#define BSWAP_32_BITOP(x) (x)
+#define BSWAP_64_BITOP(x) (x)
+#define BSWAP_ULONG(x) (x)
+#else
+#define CRYPTO_BSWAP4(x) (x)
+#define CRYPTO_BSWAP8(x) (x)
+#define BSWAP_32(x) (CRYPTO_bswap4(x))
+#define BSWAP_64(x) (CRYPTO_bswap8(x))
+#define BSWAP_32_BITOP(x) \
+  (((((uint32_t)(x)) & 0x000000ff) << 24) | \
+   ((((uint32_t)(x)) & 0x0000ff00) <<  8) | \
+   ((((uint32_t)(x)) >>  8) & 0x0000ff00) | \
+   ((((uint32_t)(x)) >> 24) & 0x000000ff))
+#define BSWAP_64_BITOP(x) \
+  ((uint64_t)BSWAP_32_BITOP((uint64_t)(x) & 0x00000000ffffffff) << 32 | \
+   (uint64_t)BSWAP_32_BITOP((uint64_t)(x) >> 32))
+#if defined(OPENSSL_64_BIT)
+#define BSWAP_ULONG(x) BSWAP_64(x)
+#define BSWAP_CRYPTO_WORD(x) BSWAP_64(x)
+#elif defined(OPENSSL_32_BIT)
+#define BSWAP_ULONG(x) BSWAP_32(x)
+#define BSWAP_CRYPTO_WORD(x) BSWAP_32(x)
+#else
+#error "Must define either OPENSSL_32_BIT or OPENSSL_64_BIT"
+#endif
+#endif
 
 // Language bug workarounds.
 //
@@ -829,32 +869,33 @@ static inline void *OPENSSL_memset(void *dst, int c, size_t n) {
 static inline uint32_t CRYPTO_load_u32_le(const void *in) {
   uint32_t v;
   OPENSSL_memcpy(&v, in, sizeof(v));
-  return v;
+  return BSWAP_32(v);
 }
 
 static inline void CRYPTO_store_u32_le(void *out, uint32_t v) {
+  v = BSWAP_32(v);
   OPENSSL_memcpy(out, &v, sizeof(v));
 }
 
 static inline uint32_t CRYPTO_load_u32_be(const void *in) {
   uint32_t v;
   OPENSSL_memcpy(&v, in, sizeof(v));
-  return CRYPTO_bswap4(v);
+  return CRYPTO_BSWAP4(v);
 }
 
 static inline void CRYPTO_store_u32_be(void *out, uint32_t v) {
-  v = CRYPTO_bswap4(v);
+  v = CRYPTO_BSWAP4(v);
   OPENSSL_memcpy(out, &v, sizeof(v));
 }
 
 static inline uint64_t CRYPTO_load_u64_be(const void *ptr) {
   uint64_t ret;
   OPENSSL_memcpy(&ret, ptr, sizeof(ret));
-  return CRYPTO_bswap8(ret);
+  return CRYPTO_BSWAP8(ret);
 }
 
 static inline void CRYPTO_store_u64_be(void *out, uint64_t v) {
-  v = CRYPTO_bswap8(v);
+  v = CRYPTO_BSWAP8(v);
   OPENSSL_memcpy(out, &v, sizeof(v));
 }
 

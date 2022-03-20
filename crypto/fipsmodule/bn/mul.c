@@ -94,25 +94,25 @@ static void bn_mul_normal(BN_ULONG *r, const BN_ULONG *a, size_t na,
     OPENSSL_memset(r, 0, na * sizeof(BN_ULONG));
     return;
   }
-  rr[0] = bn_mul_words(r, a, na, b[0]);
+  rr[0] = BSWAP_ULONG(bn_mul_words(r, a, na, BSWAP_ULONG(b[0])));
 
   for (;;) {
     if (--nb == 0) {
       return;
     }
-    rr[1] = bn_mul_add_words(&(r[1]), a, na, b[1]);
+    rr[1] = BSWAP_ULONG(bn_mul_add_words(&(r[1]), a, na, BSWAP_ULONG(b[1])));
     if (--nb == 0) {
       return;
     }
-    rr[2] = bn_mul_add_words(&(r[2]), a, na, b[2]);
+    rr[2] = BSWAP_ULONG(bn_mul_add_words(&(r[2]), a, na, BSWAP_ULONG(b[2])));
     if (--nb == 0) {
       return;
     }
-    rr[3] = bn_mul_add_words(&(r[3]), a, na, b[3]);
+    rr[3] = BSWAP_ULONG(bn_mul_add_words(&(r[3]), a, na, BSWAP_ULONG(b[3])));
     if (--nb == 0) {
       return;
     }
-    rr[4] = bn_mul_add_words(&(r[4]), a, na, b[4]);
+    rr[4] = BSWAP_ULONG(bn_mul_add_words(&(r[4]), a, na, BSWAP_ULONG(b[4])));
     rr += 4;
     r += 4;
     b += 4;
@@ -144,7 +144,8 @@ static BN_ULONG bn_sub_part_words(BN_ULONG *r, const BN_ULONG *a,
     // in |a| were zeros.
     dl = -dl;
     for (int i = 0; i < dl; i++) {
-      r[i] = 0u - b[i] - borrow;
+      BN_ULONG tmp = BSWAP_ULONG(b[i]);
+      r[i] = BSWAP_ULONG(0u - tmp - borrow);
       borrow |= r[i] != 0;
     }
   } else {
@@ -152,9 +153,9 @@ static BN_ULONG bn_sub_part_words(BN_ULONG *r, const BN_ULONG *a,
     // in |b| were zeros.
     for (int i = 0; i < dl; i++) {
       // |r| and |a| may alias, so use a temporary.
-      BN_ULONG tmp = a[i];
-      r[i] = a[i] - borrow;
-      borrow = tmp < r[i];
+      BN_ULONG tmp = BSWAP_ULONG(a[i]);
+      r[i] = BSWAP_ULONG(tmp - borrow);
+      borrow = tmp < BSWAP_ULONG(r[i]);
     }
   }
 
@@ -291,9 +292,9 @@ static void bn_mul_recursive(BN_ULONG *r, const BN_ULONG *a, const BN_ULONG *b,
 
   // Propagate the carry bit to the end.
   for (int i = n + n2; i < n2 + n2; i++) {
-    BN_ULONG old = r[i];
-    r[i] = old + c;
-    c = r[i] < old;
+    BN_ULONG old = BSWAP_ULONG(r[i]);
+    r[i] = BSWAP_ULONG(old + c);
+    c = BSWAP_ULONG(r[i]) < old;
   }
 
   // The product should fit without carries.
@@ -405,9 +406,9 @@ static void bn_mul_part_recursive(BN_ULONG *r, const BN_ULONG *a,
 
   // Propagate the carry bit to the end.
   for (int i = n + n2; i < n2 + n2; i++) {
-    BN_ULONG old = r[i];
-    r[i] = old + c;
-    c = r[i] < old;
+    BN_ULONG old = BSWAP_ULONG(r[i]);
+    r[i] = BSWAP_ULONG(old + c);
+    c = BSWAP_ULONG(r[i]) < old;
   }
 
   // The product should fit without carries.
@@ -563,13 +564,13 @@ static void bn_sqr_normal(BN_ULONG *r, const BN_ULONG *a, size_t n,
   // Compute the contribution of a[i] * a[j] for all i < j.
   if (n > 1) {
     ap++;
-    rp[n - 1] = bn_mul_words(rp, ap, n - 1, ap[-1]);
+    rp[n - 1] = BSWAP_ULONG(bn_mul_words(rp, ap, n - 1, BSWAP_ULONG(ap[-1])));
     rp += 2;
   }
   if (n > 2) {
     for (size_t i = n - 2; i > 0; i--) {
       ap++;
-      rp[i] = bn_mul_add_words(rp, ap, i, ap[-1]);
+      rp[i] = BSWAP_ULONG(bn_mul_add_words(rp, ap, i, BSWAP_ULONG(ap[-1])));
       rp += 2;
     }
   }
@@ -636,9 +637,9 @@ static void bn_sqr_recursive(BN_ULONG *r, const BN_ULONG *a, size_t n2,
 
   // Propagate the carry bit to the end.
   for (size_t i = n + n2; i < n2 + n2; i++) {
-    BN_ULONG old = r[i];
-    r[i] = old + c;
-    c = r[i] < old;
+    BN_ULONG old = BSWAP_ULONG(r[i]);
+    r[i] = BSWAP_ULONG(old + c);
+    c = BSWAP_ULONG(r[i]) < old;
   }
 
   // The square should fit without carries.
@@ -660,7 +661,7 @@ int BN_mul_word(BIGNUM *bn, BN_ULONG w) {
     if (!bn_wexpand(bn, bn->width + 1)) {
       return 0;
     }
-    bn->d[bn->width++] = ll;
+    bn->d[bn->width++] = BSWAP_ULONG(ll);
   }
 
   return 1;
