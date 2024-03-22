@@ -241,11 +241,22 @@ void bn_words_to_big_endian(uint8_t *out, size_t out_len, const BN_ULONG *in,
   }
 
 #if __BYTE_ORDER == __BIG_ENDIAN
+  size_t bytes_left = num_bytes;
   for (size_t i = 0; i < in_len; i++) {
+    if (bytes_left < sizeof(BN_ULONG)) {
+      // Load last partial word
+      OPENSSL_memcpy(out + out_len - (i * sizeof(BN_ULONG)) - bytes_left,
+                     bytes + ((i + 1) * sizeof(BN_ULONG)) - bytes_left,
+                     bytes_left);
+      bytes_left = 0;
+      break;
+    }
     OPENSSL_memcpy(out + out_len - ((i + 1) * sizeof(BN_ULONG)),
                    bytes + (i * sizeof(BN_ULONG)),
                    sizeof(BN_ULONG));
+    bytes_left -= sizeof(BN_ULONG);
   }
+  assert(bytes_left == 0);
 #else
   // For little-endian platforms, the internal representation is
   // also little-endian as bytes. We can simply copy it in reverse.
