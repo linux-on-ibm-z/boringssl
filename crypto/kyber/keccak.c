@@ -20,6 +20,15 @@
 #include "../internal.h"
 #include "./internal.h"
 
+static void bswap8_inplace_if_big_endian(uint64_t *state, size_t len) {
+#if __BYTE_ORDER == __BIG_ENDIAN
+  for (size_t i = 0; i < len; i++) {
+    state[i] = CRYPTO_bswap8(state[i]);
+  }
+#else
+  (void)state;
+#endif
+}
 
 // keccak_f implements the Keccak-1600 permutation as described at
 // https://keccak.team/keccak_specs_summary.html. Each lane is represented as a
@@ -150,11 +159,7 @@ static void keccak_init(struct BORINGSSL_keccak_st *ctx,
 
   // XOR the final block. Accessing |ctx->state| as a |uint8_t*| is allowed by
   // strict aliasing because we require |uint8_t| to be a character type.
-#if __BYTE_ORDER == __BIG_ENDIAN
-  for (size_t i = 0; i < sizeof(ctx->state) / sizeof(uint64_t); i++) {
-    ctx->state[i] = CRYPTO_bswap8(ctx->state[i]);
-  }
-#endif
+  bswap8_inplace_if_big_endian(ctx->state, sizeof(ctx->state) / sizeof(uint64_t));
   uint8_t *state_bytes = (uint8_t *)ctx->state;
   assert(in_len < ctx->rate_bytes);
   for (size_t i = 0; i < in_len; i++) {
@@ -162,11 +167,7 @@ static void keccak_init(struct BORINGSSL_keccak_st *ctx,
   }
   state_bytes[in_len] ^= terminator;
   state_bytes[ctx->rate_bytes - 1] ^= 0x80;
-#if __BYTE_ORDER == __BIG_ENDIAN
-  for (size_t i = 0; i < sizeof(ctx->state) / sizeof(uint64_t); i++) {
-    ctx->state[i] = CRYPTO_bswap8(ctx->state[i]);
-  }
-#endif
+  bswap8_inplace_if_big_endian(ctx->state, sizeof(ctx->state) / sizeof(uint64_t));
   keccak_f(ctx->state);
 }
 
@@ -196,11 +197,7 @@ void BORINGSSL_keccak_squeeze(struct BORINGSSL_keccak_st *ctx, uint8_t *out,
   // Accessing |ctx->state| as a |uint8_t*| is allowed by strict aliasing
   // because we require |uint8_t| to be a character type.
   const uint8_t *state_bytes = (const uint8_t *)ctx->state;
-#if __BYTE_ORDER == __BIG_ENDIAN
-  for (size_t i = 0; i < sizeof(ctx->state) / sizeof(uint64_t); i++) {
-    ctx->state[i] = CRYPTO_bswap8(ctx->state[i]);
-  }
-#endif
+  bswap8_inplace_if_big_endian(ctx->state, sizeof(ctx->state) / sizeof(uint64_t));
   while (out_len) {
     size_t remaining = ctx->rate_bytes - ctx->offset;
     size_t todo = out_len;
@@ -212,23 +209,11 @@ void BORINGSSL_keccak_squeeze(struct BORINGSSL_keccak_st *ctx, uint8_t *out,
     out_len -= todo;
     ctx->offset += todo;
     if (ctx->offset == ctx->rate_bytes) {
-#if __BYTE_ORDER == __BIG_ENDIAN
-      for (size_t i = 0; i < sizeof(ctx->state) / sizeof(uint64_t); i++) {
-        ctx->state[i] = CRYPTO_bswap8(ctx->state[i]);
-      }
-#endif
+      bswap8_inplace_if_big_endian(ctx->state, sizeof(ctx->state) / sizeof(uint64_t));
       keccak_f(ctx->state);
-#if __BYTE_ORDER == __BIG_ENDIAN
-      for (size_t i = 0; i < sizeof(ctx->state) / sizeof(uint64_t); i++) {
-        ctx->state[i] = CRYPTO_bswap8(ctx->state[i]);
-      }
-#endif
+      bswap8_inplace_if_big_endian(ctx->state, sizeof(ctx->state) / sizeof(uint64_t));
       ctx->offset = 0;
     }
   }
-#if __BYTE_ORDER == __BIG_ENDIAN
-  for (size_t i = 0; i < sizeof(ctx->state) / sizeof(uint64_t); i++) {
-    ctx->state[i] = CRYPTO_bswap8(ctx->state[i]);
-  }
-#endif
+  bswap8_inplace_if_big_endian(ctx->state, sizeof(ctx->state) / sizeof(uint64_t));
 }
