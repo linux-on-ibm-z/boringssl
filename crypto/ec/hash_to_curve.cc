@@ -160,7 +160,7 @@ static void big_endian_to_words(BN_ULONG *out, size_t num_words,
   size_t words_to_write = (len / sizeof(BN_ULONG));
   for (size_t i = 0; i < words_to_write; i++) {
     OPENSSL_memcpy(out + words_to_write - i - 1,
-                   (void *)in + (i * sizeof(BN_ULONG)),
+                   (void *)(in + (i * sizeof(BN_ULONG))),
                    sizeof(BN_ULONG));
   }
 #else
