@@ -45,7 +45,11 @@ struct aead_aes_eax_ctx {
 
 static void mult_by_X(uint8_t out[AES_BLOCK_SIZE],
                       const uint8_t in[AES_BLOCK_SIZE]) {
+#if __BYTE_ORDER == __BIG_ENDIAN
+  const crypto_word_t in_hi = CRYPTO_load_word_le(in);
+#else
   const crypto_word_t in_hi = CRYPTO_load_word_be(in);
+#endif
   for (size_t i = 0; i < AES_BLOCK_SIZE - 1; ++i) {
     out[i] = (in[i] << 1) | (in[i + 1] >> 7);
   }
